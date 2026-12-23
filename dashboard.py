@@ -1,4 +1,4 @@
-﻿import html
+import html
 from datetime import datetime, timezone
 
 import folium
@@ -47,7 +47,7 @@ from monitoring import (
 
 st.set_page_config(
     page_title="AeroPulse | Aviation Intelligence",
-    page_icon="âœˆï¸",
+    page_icon="✈️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -800,7 +800,7 @@ with st.sidebar:
     st.markdown(
         """
         <div class="brand-lockup">
-            <div class="brand-mark">âœˆ</div>
+            <div class="brand-mark">✈</div>
             <div>
                 <div class="brand-name">AeroPulse</div>
                 <div class="brand-caption">AVIATION INTELLIGENCE</div>
@@ -815,10 +815,10 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     workspace_options = {
-        "â—‰   Overview": "Overview",
-        "âŒ–   Live Radar": "Live Radar",
-        "â–¤   Analytics": "Analytics",
-        "â–£   Aircraft": "Aircraft",
+        "◉   Overview": "Overview",
+        "⌖   Live Radar": "Live Radar",
+        "▤   Analytics": "Analytics",
+        "▣   Aircraft": "Aircraft",
     }
     selected_workspace = st.radio(
         "Navigation",
@@ -833,12 +833,12 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<span class="status-pill">â— OpenSky Network</span>',
+        '<span class="status-pill">● OpenSky Network</span>',
         unsafe_allow_html=True,
     )
     st.caption("Global state-vector observations")
-    st.caption("Dashboard refresh Â· 15 seconds")
-    st.caption("API cache Â· 15 minutes")
+    st.caption("Dashboard refresh · 15 seconds")
+    st.caption("API cache · 15 minutes")
     st.divider()
     st.caption("AeroPulse v0.7.2")
     st.caption("Built for aviation exploration")
@@ -855,7 +855,7 @@ with header_left:
 with header_right:
     st.write("")
 
-if st.button("â†»  Refresh data", width="stretch"):
+if st.button("↻  Refresh data", width="stretch"):
     fetch_global_flights.clear()
     fetch_global_flights_safe.clear()
     st.rerun()
@@ -934,14 +934,14 @@ snapshot_text = (
     datetime.fromtimestamp(
         api_timestamp,
         tz=timezone.utc
-    ).strftime("%d %b %Y Â· %H:%M:%S UTC")
+    ).strftime("%d %b %Y · %H:%M:%S UTC")
     if api_timestamp
     else "Unavailable"
 )
 
 
 fetch_text = (
-    fetched_at.strftime("%d %b %Y Â· %H:%M:%S UTC")
+    fetched_at.strftime("%d %b %Y · %H:%M:%S UTC")
     if fetched_at is not None
     else "Unavailable"
 )
@@ -959,12 +959,12 @@ avg_altitude = flights["baro_altitude"].mean()
 avg_speed = flights["velocity"].mean()
 
 snapshot_text = (
-    datetime.fromtimestamp(api_timestamp, tz=timezone.utc).strftime("%d %b %Y Â· %H:%M:%S UTC")
+    datetime.fromtimestamp(api_timestamp, tz=timezone.utc).strftime("%d %b %Y · %H:%M:%S UTC")
     if api_timestamp
     else "Unavailable"
 )
 fetch_text = (
-    fetched_at.strftime("%d %b %Y Â· %H:%M:%S UTC")
+    fetched_at.strftime("%d %b %Y · %H:%M:%S UTC")
     if fetched_at is not None
     else "Unavailable"
 )
@@ -983,7 +983,7 @@ if page == "Overview":
                 Monitor aircraft positions around the globe with live state-vector
                 observations from the OpenSky Network.
             </p>
-            <span class="hero-chip">â— DATA SNAPSHOT AVAILABLE</span>
+            <span class="hero-chip">● DATA SNAPSHOT AVAILABLE</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1063,7 +1063,7 @@ elif page == "Live Radar":
     )
     st.markdown(
         '<div class="radar-toolbar">'
-        '<div class="radar-toolbar-title">GLOBAL RADAR Â· LIVE POSITION FEED</div>'
+        '<div class="radar-toolbar-title">GLOBAL RADAR · LIVE POSITION FEED</div>'
         '<div class="radar-legend">'
         '<span><i class="legend-dot" style="background:#7657e8;"></i>Airborne</span>'
         '<span><i class="legend-dot" style="background:#a3a1b2;"></i>Ground / unknown</span>'
@@ -1088,7 +1088,7 @@ elif page == "Live Radar":
         icao = safe_text(aircraft["icao24"])
         altitude = format_number(aircraft["baro_altitude"], " m")
         speed = format_number(aircraft["velocity"], " m/s", 1)
-        heading = format_number(aircraft["true_track"], "Â°")
+        heading = format_number(aircraft["true_track"], "°")
         status = aircraft_status(aircraft["on_ground"])
 
         popup_html = f"""
@@ -1160,12 +1160,12 @@ elif page == "Analytics":
             bins = pd.cut(altitude_data, bins=10)
             histogram = bins.value_counts().sort_index()
             histogram.index = [
-                f"{interval.left:,.0f}â€“{interval.right:,.0f} m"
+                f"{interval.left:,.0f}–{interval.right:,.0f} m"
                 for interval in histogram.index
             ]
             render_bar_chart(
                 "Altitude distribution",
-                "Aircraft with reported barometric altitude Â· 0â€“15,000 m",
+                "Aircraft with reported barometric altitude · 0–15,000 m",
                 histogram,
                 max_items=10,
                 colors=["#8c75ed", "#927bed", "#9881ee", "#9e87ef", "#a48df0"] * 2,
@@ -1210,7 +1210,7 @@ elif page == "Analytics":
     )
     refresh_col, info_col = st.columns([1, 5])
     with refresh_col:
-        if st.button("â†» Refresh history", key="refresh_historical_analytics"):
+        if st.button("↻ Refresh history", key="refresh_historical_analytics"):
             load_historical_traffic.clear()
             load_historical_performance.clear()
             load_historical_quality.clear()
@@ -1328,7 +1328,7 @@ elif page == "Analytics":
             r1, r2, r3, r4 = st.columns(4)
             r1.metric("Measured intervals", f"{int(reliability['measured_intervals']):,}")
             r2.metric("Average interval", f"{reliability['average_interval_minutes']:.2f} min" if pd.notna(reliability['average_interval_minutes']) else "N/A")
-            r3.metric("Within 14â€“16 min", f"{int(reliability['intervals_within_target']):,}")
+            r3.metric("Within 14–16 min", f"{int(reliability['intervals_within_target']):,}")
             r4.metric("Over 20 min", f"{int(reliability['intervals_over_20_minutes']):,}")
             intervals = historical["intervals"]
             if not intervals.empty:
@@ -1510,13 +1510,13 @@ elif page == "Analytics":
         last_success = monitoring_summary["last_successful_collection"]
         minutes_since_success = monitoring_summary["minutes_since_last_success"]
         if pd.notna(last_success):
-            last_success_text = last_success.strftime("%d %b %Y Â· %H:%M:%S")
+            last_success_text = last_success.strftime("%d %b %Y · %H:%M:%S")
             age_text = (
                 f"{minutes_since_success:.1f} minutes ago"
                 if pd.notna(minutes_since_success)
                 else "Age unavailable"
             )
-            st.caption(f"Last successful collection: {last_success_text} Â· {age_text}")
+            st.caption(f"Last successful collection: {last_success_text} · {age_text}")
         else:
             st.warning("No successful collection has been recorded yet.")
 
@@ -1675,7 +1675,7 @@ elif page == "Aircraft":
             "longitude": st.column_config.NumberColumn("Longitude", format="%.4f"),
             "baro_altitude": st.column_config.NumberColumn("Altitude (m)", format="%.0f"),
             "velocity": st.column_config.NumberColumn("Speed (m/s)", format="%.1f"),
-            "true_track": st.column_config.NumberColumn("Heading (Â°)", format="%.0f"),
+            "true_track": st.column_config.NumberColumn("Heading (°)", format="%.0f"),
             "status": st.column_config.TextColumn("Status"),
         },
     )
@@ -1696,8 +1696,8 @@ elif page == "Aircraft":
 st.divider()
 footer_left, footer_right = st.columns([2, 1])
 with footer_left:
-    st.markdown("**AeroPulse**  Â·  Global Aviation Intelligence")
-    st.caption("Source: OpenSky Network Â· ADS-B state-vector observations Â· `/api/states/all`")
+    st.markdown("**AeroPulse**  ·  Global Aviation Intelligence")
+    st.caption("Source: OpenSky Network · ADS-B state-vector observations · `/api/states/all`")
     st.caption("Coverage, availability, and position accuracy may vary. These observations are not a complete scheduled-flight dataset.")
 with footer_right:
     st.caption(f"API snapshot: {snapshot_text}")
