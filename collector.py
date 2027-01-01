@@ -1,4 +1,5 @@
-
+﻿
+import time
 import requests
 from datetime import datetime, timezone
 
@@ -42,7 +43,9 @@ def to_timestamp(value):
         return None
 
 
-def collect_snapshot():
+def collect_snapshot_data():
+    """Fetch OpenSky data and save aircraft observations."""
+
     print("Fetching OpenSky aircraft data...")
 
     response = requests.get(
@@ -53,7 +56,6 @@ def collect_snapshot():
     response.raise_for_status()
     payload = response.json()
 
-    # Use the API snapshot timestamp for all records in this batch.
     observed_at = to_timestamp(payload.get("time"))
 
     if observed_at is None:
@@ -131,6 +133,102 @@ def collect_snapshot():
     print("Snapshot time:", observed_at)
 
     return len(records)
+
+
+def collect_snapshot():
+    """Collect aircraft data and record the run in Neon."""
+
+    started_at = datetime.now(timezone.utc)
+    start_timer = time.monotonic()
+
+    # Create a Running record before starting collection.
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO collection_runs (
+                    started_at,
+                    status
+                )
+                VALUES (%s, 'Running')
+                RETURNING id
+                """,
+                (started_at,)
+            )
+            run_id = cur.fetchone()[0]
+
+    print(f"Collection run #{run_id} started.")
+
+    try:
+        records_saved = collect_snapshot_data()
+        duration = round(
+            time.monotonic() - start_timer, 2
+        )
+
+    except Exception as error:
+        duration = round(
+            time.monotonic() - start_timer, 2
+        )
+
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE collection_runs
+                        SET
+                            finished_at = %s,
+                            status = 'Failed',
+                            records_saved = 0,
+                            duration_seconds = %s,
+                            error_message = %s
+                        WHERE id = %s
+                        """,
+                        (
+                            datetime.now(timezone.utc),
+                            duration,
+                            str(error)[:2000],
+                            run_id
+                        )
+                    )
+
+            print(f"Collection run #{run_id} marked as Failed.")
+
+        except Exception as monitoring_error:
+            print(
+                "Could not update failed collection status:",
+                monitoring_error
+            )
+
+        raise
+
+    # Mark the run as successful after aircraft data is saved.
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE collection_runs
+                SET
+                    finished_at = %s,
+                    status = 'Success',
+                    records_saved = %s,
+                    duration_seconds = %s,
+                    error_message = NULL
+                WHERE id = %s
+                """,
+                (
+                    datetime.now(timezone.utc),
+                    records_saved,
+                    duration,
+                    run_id
+                )
+            )
+
+    print(f"Collection run #{run_id} completed successfully.")
+    print("Records saved:", records_saved)
+    print("Duration:", duration, "seconds")
+
+    return records_saved
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-import html
+﻿import html
 from datetime import datetime, timezone
 
 import folium
@@ -1488,10 +1488,9 @@ elif page == "Analytics":
     st.divider()
     st.subheader("Collection monitoring")
     st.markdown(
-        '<div class="section-note">Health and performance of the 15-minute historical data collector, based on collector.log.</div>',
-        unsafe_allow_html=True,
-    )
-
+    '<div class="section-note">Health and performance of the 15-minute historical data collector, tracked through the Neon database.</div>',
+    unsafe_allow_html=True,
+)
     try:
         monitoring_summary = get_collection_monitoring_summary().iloc[0]
         collection_history = get_collection_run_history()
@@ -1604,10 +1603,8 @@ elif page == "Analytics":
                     hide_index=True,
                 )
         else:
-            st.info("No collection runs found in collector.log yet. Start the scheduler to begin recording history.")
+            st.info("No collection runs found in Neon yet. Run the collector to begin recording history.")
 
-    except FileNotFoundError:
-        st.warning("collector.log was not found. Keep scheduler.py running to generate collection monitoring data.")
     except Exception as error:
         st.error(f"Could not load collection monitoring data: {error}")
 

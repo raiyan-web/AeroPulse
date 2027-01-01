@@ -1,86 +1,41 @@
 
-import re
-from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pandas as pd
 
-
-LOG_FILE = Path("collector.log")
-
-TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S,%f"
+from database import get_connection
 
 
 def get_collection_run_history():
+    """Retrieve collection history directly from Neon."""
 
-    if not LOG_FILE.exists():
-        raise FileNotFoundError("collector.log was not found.")
+    query = """
+        SELECT
+            started_at AS collected_at,
+            status,
+            records_saved,
+            duration_seconds
+        FROM collection_runs
+        ORDER BY started_at ASC
+    """
 
-    records = []
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(query)
+            rows = cur.fetchall()
 
-    success_pattern = re.compile(
-        r"Collection completed\. Saved observations: (\d+)"
-        r"(?: \| Duration: ([\d.]+) seconds)?"
-    )
+    columns = [
+        "collected_at",
+        "status",
+        "records_saved",
+        "duration_seconds"
+    ]
 
-    failed_pattern = re.compile(r"Collection failed\.")
-    duration_pattern = re.compile(
-        r"Collection attempt duration: ([\d.]+) seconds"
-    )
-
-    with LOG_FILE.open("r", encoding="utf-8") as file:
-
-        for line in file:
-
-            parts = line.strip().split(" | ", 2)
-
-            if len(parts) != 3:
-                continue
-
-            try:
-                timestamp = datetime.strptime(
-                    parts[0], TIMESTAMP_FORMAT
-                )
-            except ValueError:
-                continue
-
-            message = parts[2]
-
-            success = success_pattern.search(message)
-
-            if success:
-                records.append({
-                    "collected_at": timestamp,
-                    "status": "Success",
-                    "records_saved": int(success.group(1)),
-                    "duration_seconds": (
-                        float(success.group(2))
-                        if success.group(2) else None
-                    )
-                })
-                continue
-
-            if failed_pattern.search(message):
-                records.append({
-                    "collected_at": timestamp,
-                    "status": "Failed",
-                    "records_saved": 0,
-                    "duration_seconds": None
-                })
-                continue
-
-            duration = duration_pattern.search(message)
-
-            if duration and records and records[-1]["status"] == "Failed":
-                if records[-1]["duration_seconds"] is None:
-                    records[-1]["duration_seconds"] = float(
-                        duration.group(1)
-                    )
-
-    return pd.DataFrame(records)
+    return pd.DataFrame(rows, columns=columns)
 
 
 def get_collection_monitoring_summary():
+    """Calculate collection monitoring metrics from Neon."""
 
     history = get_collection_run_history()
 
@@ -95,23 +50,37 @@ def get_collection_monitoring_summary():
             "minutes_since_last_success": None
         }])
 
-    successful = history[history["status"] == "Success"]
-    failed = history[history["status"] == "Failed"]
+    successful = history[
+        history["status"] == "Success"
+    ]
+
+    failed = history[
+        history["status"] == "Failed"
+    ]
 
     last_success = (
         successful["collected_at"].max()
         if not successful.empty else None
     )
 
-    minutes_since_success = (
-        round(
-            (datetime.now() - last_success).total_seconds() / 60,
+    minutes_since_success = None
+
+    if last_success is not None:
+        now = datetime.now(timezone.utc)
+
+        if last_success.tzinfo is None:
+            last_success = last_success.replace(
+                tzinfo=timezone.utc
+            )
+
+        minutes_since_success = round(
+            (now - last_success).total_seconds() / 60,
             2
         )
-        if last_success is not None else None
-    )
 
-    durations = history["duration_seconds"].dropna()
+    durations = history[
+        "duration_seconds"
+    ].dropna()
 
     return pd.DataFrame([{
         "successful_cycles": len(successful),
