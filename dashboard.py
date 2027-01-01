@@ -48,7 +48,7 @@ from monitoring import (
 
 st.set_page_config(
     page_title="AeroPulse | Aviation Intelligence",
-    page_icon="??",
+    page_icon="✈️",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -785,7 +785,7 @@ with st.sidebar:
     st.markdown(
         """
         <div class="brand-lockup">
-            <div class="brand-mark">?</div>
+            <div class="brand-mark">✈</div>
             <div>
                 <div class="brand-name">AeroPulse</div>
                 <div class="brand-caption">AVIATION INTELLIGENCE</div>
@@ -818,7 +818,7 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<span class="status-pill">? OpenSky Network</span>',
+        '<span class="status-pill">● OpenSky Network</span>',
         unsafe_allow_html=True,
     )
     st.caption("Global state-vector observations")
@@ -840,7 +840,7 @@ with header_left:
 with header_right:
     st.write("")
 
-if st.button("?  Refresh data", width="stretch"):
+if st.button("↻  Refresh data", width="stretch"):
     fetch_global_flights.clear()
     fetch_global_flights_safe.clear()
     st.rerun()
@@ -968,7 +968,7 @@ if page == "Overview":
                 Monitor aircraft positions around the globe with live state-vector
                 observations from the OpenSky Network.
             </p>
-            <span class="hero-chip">? DATA SNAPSHOT AVAILABLE</span>
+            <span class="hero-chip">● DATA SNAPSHOT AVAILABLE</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1195,7 +1195,7 @@ elif page == "Analytics":
     )
     refresh_col, info_col = st.columns([1, 5])
     with refresh_col:
-        if st.button("? Refresh history", key="refresh_historical_analytics"):
+        if st.button("↻ Refresh history", key="refresh_historical_analytics"):
             load_historical_traffic.clear()
             load_historical_performance.clear()
             load_historical_quality.clear()
