@@ -1,4 +1,4 @@
-﻿import html
+import html
 from datetime import datetime, timezone
 
 import folium
@@ -10,7 +10,7 @@ import streamlit as st
 from folium.plugins import MarkerCluster
 from streamlit_autorefresh import st_autorefresh
 from streamlit_folium import st_folium
-from opensky_auth import get_opensky_response
+from database import get_connection
 from analytics import (
     get_overview_metrics,
     get_snapshot_history,
@@ -48,7 +48,7 @@ from monitoring import (
 
 st.set_page_config(
     page_title="AeroPulse | Aviation Intelligence",
-    page_icon="✈️",
+    page_icon="??",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -616,60 +616,57 @@ st.markdown(
 # DATA INGESTION
 # ============================================================
 
-@st.cache_data(ttl=API_CACHE_SECONDS, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def fetch_global_flights():
-    response = get_opensky_response(
-        API_URL,
-        timeout=(15, 20),
-        headers={"User-Agent": "AeroPulse/0.7"},
-    )
-    response.raise_for_status()
+    """Load the latest aircraft snapshot from Neon PostgreSQL."""
 
-    payload = response.json()
+    query = """
+        SELECT
+            icao24, callsign, origin_country, time_position,
+            last_contact, longitude, latitude, baro_altitude,
+            on_ground, velocity, true_track, vertical_rate,
+            sensors, geo_altitude, squawk, spi, position_source
+        FROM aircraft_observations
+        WHERE observed_at = %s
+    """
 
-    if not isinstance(payload, dict):
-        raise ValueError("OpenSky returned an unexpected response.")
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT MAX(observed_at) FROM aircraft_observations"
+            )
+            latest_snapshot = cur.fetchone()[0]
 
-    states = payload.get("states") or []
-    flights = pd.DataFrame(states, columns=COLUMNS)
+            if latest_snapshot is None:
+                return (
+                    pd.DataFrame(columns=COLUMNS),
+                    None,
+                    datetime.now(timezone.utc),
+                )
 
+            cur.execute(query, (latest_snapshot,))
+            records = cur.fetchall()
+
+    flights = pd.DataFrame(records, columns=COLUMNS)
     fetched_at = datetime.now(timezone.utc)
-    api_timestamp = payload.get("time")
+    api_timestamp = int(latest_snapshot.timestamp())
 
     if flights.empty:
         return flights, api_timestamp, fetched_at
 
-    flights["callsign"] = (
-        flights["callsign"].fillna("").astype(str).str.strip()
-    )
-
-    flights["origin_country"] = (
-        flights["origin_country"].fillna("Unknown").astype(str)
-    )
-
-    flights["icao24"] = (
-        flights["icao24"].fillna("").astype(str).str.lower()
-    )
+    flights["callsign"] = flights["callsign"].fillna("").astype(str).str.strip()
+    flights["origin_country"] = flights["origin_country"].fillna("Unknown").astype(str)
+    flights["icao24"] = flights["icao24"].fillna("").astype(str).str.lower()
 
     numeric_columns = [
-        "longitude",
-        "latitude",
-        "baro_altitude",
-        "geo_altitude",
-        "velocity",
-        "true_track",
-        "vertical_rate",
+        "longitude", "latitude", "baro_altitude", "geo_altitude",
+        "velocity", "true_track", "vertical_rate",
     ]
 
     for column in numeric_columns:
-        flights[column] = pd.to_numeric(
-            flights[column], errors="coerce"
-        )
+        flights[column] = pd.to_numeric(flights[column], errors="coerce")
 
-    flights = flights.dropna(
-        subset=["latitude", "longitude"]
-    ).copy()
-
+    flights = flights.dropna(subset=["latitude", "longitude"]).copy()
     flights = flights[
         flights["latitude"].between(-90, 90)
         & flights["longitude"].between(-180, 180)
@@ -678,32 +675,19 @@ def fetch_global_flights():
     def normalize_ground(value):
         if value is None or pd.isna(value):
             return pd.NA
-
         if isinstance(value, (bool, np.bool_)):
             return bool(value)
-
-        if isinstance(
-            value,
-            (int, np.integer, float, np.floating)
-        ) and value in (0, 1):
+        if isinstance(value, (int, np.integer, float, np.floating)) and value in (0, 1):
             return bool(value)
-
         if isinstance(value, str):
             normalized = value.strip().casefold()
-
             if normalized in {"true", "1", "yes"}:
                 return True
-
             if normalized in {"false", "0", "no"}:
                 return False
-
         return pd.NA
 
-    flights["on_ground"] = (
-        flights["on_ground"]
-        .map(normalize_ground)
-        .astype("boolean")
-    )
+    flights["on_ground"] = flights["on_ground"].map(normalize_ground).astype("boolean")
 
     return flights, api_timestamp, fetched_at
 
@@ -801,7 +785,7 @@ with st.sidebar:
     st.markdown(
         """
         <div class="brand-lockup">
-            <div class="brand-mark">✈</div>
+            <div class="brand-mark">?</div>
             <div>
                 <div class="brand-name">AeroPulse</div>
                 <div class="brand-caption">AVIATION INTELLIGENCE</div>
@@ -816,10 +800,10 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     workspace_options = {
-        "◉   Overview": "Overview",
-        "⌖   Live Radar": "Live Radar",
-        "▤   Analytics": "Analytics",
-        "▣   Aircraft": "Aircraft",
+        "Overview": "Overview",
+        "Live Radar": "Live Radar",
+        "Analytics": "Analytics",
+        "Aircraft": "Aircraft",
     }
     selected_workspace = st.radio(
         "Navigation",
@@ -834,7 +818,7 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown(
-        '<span class="status-pill">● OpenSky Network</span>',
+        '<span class="status-pill">? OpenSky Network</span>',
         unsafe_allow_html=True,
     )
     st.caption("Global state-vector observations")
@@ -856,7 +840,7 @@ with header_left:
 with header_right:
     st.write("")
 
-if st.button("↻  Refresh data", width="stretch"):
+if st.button("?  Refresh data", width="stretch"):
     fetch_global_flights.clear()
     fetch_global_flights_safe.clear()
     st.rerun()
@@ -984,7 +968,7 @@ if page == "Overview":
                 Monitor aircraft positions around the globe with live state-vector
                 observations from the OpenSky Network.
             </p>
-            <span class="hero-chip">● DATA SNAPSHOT AVAILABLE</span>
+            <span class="hero-chip">? DATA SNAPSHOT AVAILABLE</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1211,7 +1195,7 @@ elif page == "Analytics":
     )
     refresh_col, info_col = st.columns([1, 5])
     with refresh_col:
-        if st.button("↻ Refresh history", key="refresh_historical_analytics"):
+        if st.button("? Refresh history", key="refresh_historical_analytics"):
             load_historical_traffic.clear()
             load_historical_performance.clear()
             load_historical_quality.clear()
