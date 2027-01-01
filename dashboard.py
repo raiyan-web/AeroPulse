@@ -10,6 +10,7 @@ import streamlit as st
 from folium.plugins import MarkerCluster
 from streamlit_autorefresh import st_autorefresh
 from streamlit_folium import st_folium
+from opensky_auth import get_opensky_response
 from analytics import (
     get_overview_metrics,
     get_snapshot_history,
@@ -617,7 +618,7 @@ st.markdown(
 
 @st.cache_data(ttl=API_CACHE_SECONDS, show_spinner=False)
 def fetch_global_flights():
-    response = requests.get(
+    response = get_opensky_response(
         API_URL,
         timeout=(15, 20),
         headers={"User-Agent": "AeroPulse/0.7"},
@@ -1700,4 +1701,3 @@ with footer_right:
     st.caption(f"API snapshot: {snapshot_text}")
     st.caption(f"Last fetched: {fetch_text}")
     st.caption("Version 0.7.1")
-

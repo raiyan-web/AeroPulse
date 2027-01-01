@@ -34,3 +34,5 @@ env/
 Thumbs.db
 .neon
 node_modules/
+# OpenSky credentials
+credentials.json

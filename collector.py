@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from psycopg.types.json import Jsonb
 
 from database import get_connection
-
+from opensky_auth import get_opensky_response
 
 OPENSKY_URL = "https://opensky-network.org/api/states/all"
 
@@ -48,10 +48,11 @@ def collect_snapshot_data():
 
     print("Fetching OpenSky aircraft data...")
 
-    response = requests.get(
+    response = get_opensky_response(
         OPENSKY_URL,
-        timeout=30
+        timeout=30,
     )
+
 
     response.raise_for_status()
     payload = response.json()
