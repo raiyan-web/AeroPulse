@@ -619,7 +619,7 @@ st.markdown(
 def fetch_global_flights():
     response = requests.get(
         API_URL,
-        timeout=(5, 12),
+        timeout=(15, 20),
         headers={"User-Agent": "AeroPulse/0.7"},
     )
     response.raise_for_status()
@@ -1700,3 +1700,4 @@ with footer_right:
     st.caption(f"API snapshot: {snapshot_text}")
     st.caption(f"Last fetched: {fetch_text}")
     st.caption("Version 0.7.1")
+
